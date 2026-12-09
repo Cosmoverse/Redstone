@@ -245,12 +245,13 @@ final class ExtraVanillaData{
 
 		self::unmapBlockSerializers(Ids::POWERED_REPEATER, ExtraVanillaBlocks::REDSTONE_REPEATER());
 		self::unmapBlockSerializers(Ids::UNPOWERED_REPEATER, ExtraVanillaBlocks::REDSTONE_REPEATER());
-		$deserializer->map(Ids::POWERED_REPEATER, fn(Reader $in) => Helper::decodeRepeater(ExtraVanillaBlocks::REDSTONE_REPEATER(), $in)->setPowered(true));
-		$deserializer->map(Ids::UNPOWERED_REPEATER, fn(Reader $in) => Helper::decodeRepeater(ExtraVanillaBlocks::REDSTONE_REPEATER(), $in)->setPowered(false));
+		$deserializer->map(Ids::POWERED_REPEATER, fn(Reader $in) => Helper::decodeRepeater(ExtraVanillaBlocks::REDSTONE_REPEATER(), $in)->setPowered(true)->setLocked($in->readBool(StateNames::LOCKED)));
+		$deserializer->map(Ids::UNPOWERED_REPEATER, fn(Reader $in) => Helper::decodeRepeater(ExtraVanillaBlocks::REDSTONE_REPEATER(), $in)->setPowered(false)->setLocked($in->readBool(StateNames::LOCKED)));
 		$serializer->map(ExtraVanillaBlocks::REDSTONE_REPEATER(), function(RedstoneRepeater $block) : Writer{
 			return Writer::create($block->isPowered() ? Ids::POWERED_REPEATER : Ids::UNPOWERED_REPEATER)
 				->writeCardinalHorizontalFacing($block->getFacing())
-				->writeInt(StateNames::REPEATER_DELAY, $block->getDelay() - 1);
+				->writeInt(StateNames::REPEATER_DELAY, $block->getDelay() - 1)
+				->writeBool(StateNames::LOCKED, $block->isLocked());
 		});
 		self::unregisterSimpleItem(ItemTypeNames::REPEATER, VanillaBlocks::REDSTONE_REPEATER()->asItem());
 
