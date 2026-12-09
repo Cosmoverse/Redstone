@@ -1,0 +1,12 @@
+{
+    "name": "cosmoverse/redstone",
+    "description": "Redstone mechanics for PocketMine-MP.",
+    "type": "pocketmine-plugin",
+    "license": "GPL-3.0-only",
+    "require": {
+        "php": "^8.4"
+    },
+    "require-dev": {
+        "achedon12/golem": "0.7.0"
+    }
+}
