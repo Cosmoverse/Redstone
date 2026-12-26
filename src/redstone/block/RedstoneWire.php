@@ -154,11 +154,13 @@ class RedstoneWire extends VanillaRedstoneWire implements PowerSource, Transmitt
 				$wires = [];
 			}
 		}
-		foreach($wires as [$wire, $distance]){
-			assert($wire instanceof self);
-			if($wire->signalStrength !== 0){
-				$wire->signalStrength = 0;
-				$wire->position->world->setBlockAt($wire->position->x, $wire->position->y, $wire->position->z, $wire, false);
+		if($diff <= 0){
+			foreach($wires as [$wire, $distance]){
+				assert($wire instanceof self);
+				if($wire->signalStrength !== 0){
+					$wire->signalStrength = 0;
+					$wire->position->world->setBlockAt($wire->position->x, $wire->position->y, $wire->position->z, $wire, false);
+				}
 			}
 		}
 		$reverse = $diff < 0; // power reduced
