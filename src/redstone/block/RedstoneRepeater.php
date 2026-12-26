@@ -138,7 +138,7 @@ class RedstoneRepeater extends VanillaRedstoneRepeater implements ToggleablePowe
 
 	private function recalculatePower(RedstoneWorld $world) : int{
 		$behind = HelperUtils::getBlockAtSide($this->position, $this->facing); // uh facing = the block behind repeater apparently?
-		return (($behind instanceof PowerSource && $behind->getPowerLevel() > 0) || $world->isStronglyPowered($behind, $opposite_side = Facing::opposite($this->facing), $opposite_side)) ? 15 : 0;
+		return (($behind instanceof RedstoneWire && $behind->getPowerLevel() > 0) || $world->isStronglyPowered($behind, $opposite_side = Facing::opposite($this->facing), $opposite_side)) ? 15 : 0;
 	}
 
 	public function onRedstoneTickReceive() : void{
