@@ -99,8 +99,12 @@ class RedstoneRepeater extends VanillaRedstoneRepeater implements ToggleablePowe
 	}
 
 	private function schedulePowerRecalculation(RedstoneWorld $world) : void{
+		if(($this->recalculatePower($world) > 0) === $this->powered){
+			$world->removeExtraDataAt($this->position->x, $this->position->y, $this->position->z);
+			return;
+		}
 		$world->setExtraDataAt($this->position->x, $this->position->y, $this->position->z, new RedstoneRepeaterBlockData(RedstoneRepeaterBlockData::OPERATION_SWITCH_RECALCULATE));
-		$world->scheduleWaitableUpdate($this, RedstoneWorld::redstoneTicks($this->delay));
+		$world->scheduleWaitableUpdate($this, RedstoneWorld::redstoneTicks($this->delay), override: true);
 	}
 
 	public function power(PowerSource $source) : void{
@@ -129,7 +133,7 @@ class RedstoneRepeater extends VanillaRedstoneRepeater implements ToggleablePowe
 			return;
 		}
 		$world->setExtraDataAt($this->position->x, $this->position->y, $this->position->z, new RedstoneRepeaterBlockData($powered ? RedstoneRepeaterBlockData::OPERATION_SWITCH_ON : RedstoneRepeaterBlockData::OPERATION_SWITCH_RECALCULATE));
-		$world->scheduleWaitableUpdate($this, RedstoneWorld::redstoneTicks($this->delay));
+		$world->scheduleWaitableUpdate($this, RedstoneWorld::redstoneTicks($this->delay), override: true);
 	}
 
 	private function recalculatePower(RedstoneWorld $world) : int{
