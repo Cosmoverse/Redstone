@@ -19,7 +19,7 @@ use redstone\block\power\Transmittable;
 use redstone\block\utils\HelperUtils;
 use redstone\vanilla\ExtraVanillaItems;
 use redstone\world\RedstoneWorldManager;
-use function array_values;
+use function array_fill;
 use function assert;
 use function max;
 
@@ -121,7 +121,7 @@ class RedstoneWire extends VanillaRedstoneWire implements PowerSource, Transmitt
 			if(isset($wires[$hash = World::blockHash($wire->position->x, $wire->position->y, $wire->position->z)])){
 				continue;
 			}
-			$wires[$hash] = [$wire, $distance];
+			$wires[$hash] = [$wire, $distance, count($wires)];
 			foreach($wire->getRelyingBlocks() as $neighbour){
 				$hash2 = World::blockHash($neighbour->position->x, $neighbour->position->y, $neighbour->position->z);
 				if($neighbour instanceof self){
@@ -135,48 +135,54 @@ class RedstoneWire extends VanillaRedstoneWire implements PowerSource, Transmitt
 				}
 			}
 		}
-		return [array_values($wires), $others];
+		return [$wires, $others];
 	}
 
 	private function updatePowerLevels(array $blocks, int $diff, int $source_power = 0) : void{
 		$power = $this->signalStrength + $diff;
 		[$wires, $others] = $this->collectBreadthFirst($blocks, $power > $source_power ? $power : $source_power);
-		if($diff === 0){
-			$changed = false;
-			foreach($wires as [$wire, $distance]){
-				assert($wire instanceof self);
-				if($wire->recalculateBestPower() !== $wire->signalStrength){
-					$changed = true;
-					break;
+		$signals = [];
+		$edges = array_fill(0, count($wires), []);
+		$buckets = array_fill(0, 16, []);
+		foreach($wires as [$wire, $distance, $index]){
+			$best = 0;
+			foreach($wire->getPowerInputs() as $input){
+				if($input instanceof self && isset($wires[$source_hash = World::blockHash($input->position->x, $input->position->y, $input->position->z)])){
+					$edges[$wires[$source_hash][2]][] = $index;
+				}else{
+					$level = $input->getOutputPowerLevel();
+					if($level > $best){
+						$best = $level;
+						if($best === 15){
+							break;
+						}
+					}
 				}
 			}
-			if(!$changed){
-				$wires = [];
+			$signals[] = $best;
+			if($best > 0){
+				$buckets[$best][] = $index;
 			}
 		}
-		if($diff <= 0){
-			foreach($wires as [$wire, $distance]){
-				assert($wire instanceof self);
-				if($wire->signalStrength !== 0){
-					$wire->signalStrength = 0;
-					$wire->position->world->setBlockAt($wire->position->x, $wire->position->y, $wire->position->z, $wire, false);
+		for($level = 15; $level > 1; --$level){
+			foreach($buckets[$level] as $index){
+				if($signals[$index] !== $level){
+					continue;
+				}
+				foreach($edges[$index] as $neighbour){
+					if($signals[$neighbour] < $level - 1){
+						$signals[$neighbour] = $level - 1;
+						$buckets[$level - 1][] = $neighbour;
+					}
 				}
 			}
 		}
-		$reverse = $diff < 0; // power reduced
-		do{
-			$changed = 0;
-			foreach($reverse ? HelperUtils::reverse($wires) : $wires as [$wire, $distance]){
-				assert($wire instanceof self);
-				$new_power = $wire->recalculateBestPower();
-				if($new_power !== $wire->signalStrength){
-					$wire->signalStrength = $new_power;
-					$wire->position->world->setBlockAt($wire->position->x, $wire->position->y, $wire->position->z, $wire, false);
-					$changed++;
-				}
+		foreach($wires as [$wire, $distance, $index]){
+			if($wire->signalStrength !== $signals[$index]){
+				$wire->signalStrength = $signals[$index];
+				$wire->position->world->setBlockAt($wire->position->x, $wire->position->y, $wire->position->z, $wire, false);
 			}
-			$reverse = !$reverse;
-		}while($changed > 0);
+		}
 		foreach($others as [$block, $power_list]){
 			foreach($power_list as $entry){
 				$block->power($entry);
@@ -303,73 +309,60 @@ class RedstoneWire extends VanillaRedstoneWire implements PowerSource, Transmitt
 		}
 	}
 
-	protected function recalculateBestPower() : int{
+	/** @return Generator<PowerSource> */
+	private function getPowerInputs() : Generator{
 		$world = RedstoneWorldManager::$any->get($this->position->world);
 		$above = HelperUtils::getBlockAtSide($this->position, Facing::UP);
 		$below = HelperUtils::getBlockAtSide($this->position, Facing::DOWN);
-		$best_power = 0;
 		foreach([Facing::DOWN => $above, Facing::UP => $below] as $opposite_side => $block){
+			if(!($block instanceof PowerSource) && !($block instanceof Opaque)){
+				continue;
+			}
 			foreach($world->getStronglyPoweringSources($block, $opposite_side) as $power_source){
 				if(!($power_source instanceof self)){
-					$power = $power_source->getOutputPowerLevel();
-					if($power > $best_power){
-						$best_power = $power;
-						if($best_power === 15){
-							return 15;
-						}
-					}
+					yield $power_source;
 				}
 			}
 		}
-
 		$above_transparent = $above->isTransparent();
 		foreach(Facing::HORIZONTAL as $side){
 			$block = HelperUtils::getBlockAtSide($this->position, $side);
 			if($block instanceof PowerSource){
 				if($block instanceof self || $block->canPower(Facing::opposite($side))){
-					$power = $block->getOutputPowerLevel();
-					if($power > $best_power){
-						$best_power = $power;
-						if($best_power === 15){
-							break;
-						}
-					}
+					yield $block;
 				}
 			}else{
-				foreach($world->getStronglyPoweringSources($block, Facing::opposite($side)) as $power_source){
-					if(!($power_source instanceof self)){
-						$power = $power_source->getOutputPowerLevel();
-						if($power > $best_power){
-							$best_power = $power;
-							if($best_power === 15){
-								return 15;
-							}
+				if($block instanceof Opaque){
+					foreach($world->getStronglyPoweringSources($block, Facing::opposite($side)) as $power_source){
+						if(!($power_source instanceof self)){
+							yield $power_source;
 						}
 					}
 				}
 				if($above_transparent){
 					$up = HelperUtils::getBlockAtSide($block->position, Facing::UP);
 					if($up instanceof self){
-						$power = $up->getOutputPowerLevel();
-						if($power > $best_power){
-							$best_power = $power;
-							if($best_power === 15){
-								break;
-							}
-						}
+						yield $up;
 					}
 				}
 				if($block->isTransparent()){
 					$down = HelperUtils::getBlockAtSide($block->position, Facing::DOWN);
 					if($down instanceof self){
-						$power = $down->getOutputPowerLevel();
-						if($power > $best_power){
-							$best_power = $power;
-							if($best_power === 15){
-								break;
-							}
-						}
+						yield $down;
 					}
+				}
+			}
+		}
+	}
+
+	protected function recalculateBestPower() : int{
+		$best_power = 0;
+		foreach($this->getPowerInputs() as $input){
+			$power = $input->getOutputPowerLevel();
+			if($power > $best_power){
+				$best_power = $power;
+				if($best_power === 15){
+					break;
 				}
 			}
 		}
