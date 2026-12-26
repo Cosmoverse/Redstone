@@ -167,8 +167,12 @@ class RedstoneRepeater extends VanillaRedstoneRepeater implements ToggleablePowe
 					$state = null;
 				}
 			}elseif($state === RedstoneRepeaterBlockData::OPERATION_DISTRIBUTE){
-				$extra_data->operation = RedstoneRepeaterBlockData::OPERATION_SWITCH_RECALCULATE;
-				$world->scheduleWaitableUpdate($this, RedstoneWorld::redstoneTicks($this->delay));
+				if(($this->recalculatePower($world) > 0) !== $this->powered){
+					$extra_data->operation = RedstoneRepeaterBlockData::OPERATION_SWITCH_RECALCULATE;
+					$world->scheduleWaitableUpdate($this, RedstoneWorld::redstoneTicks($this->delay));
+				}else{
+					$world->removeExtraDataAt($this->position->x, $this->position->y, $this->position->z);
+				}
 				$facing = HelperUtils::getBlockAtSide($this->position, Facing::opposite($this->facing));
 				if($facing instanceof Transmittable){
 					$facing->power($this);
