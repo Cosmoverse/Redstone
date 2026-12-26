@@ -292,15 +292,21 @@ class RedstoneWire extends VanillaRedstoneWire implements PowerSource, Transmitt
 		$world = RedstoneWorldManager::$any->get($this->position->world);
 		$above = HelperUtils::getBlockAtSide($this->position, Facing::UP);
 		$below = HelperUtils::getBlockAtSide($this->position, Facing::DOWN);
+		$best_power = 0;
 		foreach([Facing::DOWN => $above, Facing::UP => $below] as $opposite_side => $block){
 			foreach($world->getStronglyPoweringSources($block, $opposite_side) as $power_source){
 				if(!($power_source instanceof self)){
-					return 15;
+					$power = $power_source->getOutputPowerLevel();
+					if($power > $best_power){
+						$best_power = $power;
+						if($best_power === 15){
+							return 15;
+						}
+					}
 				}
 			}
 		}
 
-		$best_power = 0;
 		$above_transparent = $above->isTransparent();
 		foreach(Facing::HORIZONTAL as $side){
 			$block = HelperUtils::getBlockAtSide($this->position, $side);
@@ -317,7 +323,13 @@ class RedstoneWire extends VanillaRedstoneWire implements PowerSource, Transmitt
 			}else{
 				foreach($world->getStronglyPoweringSources($block, Facing::opposite($side)) as $power_source){
 					if(!($power_source instanceof self)){
-						return 15;
+						$power = $power_source->getOutputPowerLevel();
+						if($power > $best_power){
+							$best_power = $power;
+							if($best_power === 15){
+								return 15;
+							}
+						}
 					}
 				}
 				if($above_transparent){

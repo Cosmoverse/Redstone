@@ -6,7 +6,7 @@ namespace redstone\block;
 
 use Generator;
 use pocketmine\block\Block;
-use pocketmine\block\SimplePressurePlate;
+use pocketmine\block\utils\AnalogRedstoneSignalEmitter;
 use pocketmine\item\Item;
 use pocketmine\math\AxisAlignedBB;
 use pocketmine\math\Facing;
@@ -17,11 +17,12 @@ use redstone\block\utils\HelperUtils;
 
 trait PressurePlateTrait{
 
-	public function writeStateToWorld() : void{
-		parent::writeStateToWorld();
-		if($this->hasOutputSignal()){
-			foreach($this->getRelyingBlocks() as $block){
-				$block->power($this);
+	public function onScheduledUpdate() : void{
+		parent::onScheduledUpdate();
+		$plate = $this->position->world->getBlockAt($this->position->x, $this->position->y, $this->position->z);
+		if($plate instanceof self && $plate->getPowerLevel() !== $this->getPowerLevel()){
+			foreach($plate->getRelyingBlocks() as $block){
+				$block->power($plate);
 			}
 		}
 	}
@@ -40,7 +41,7 @@ trait PressurePlateTrait{
 	}
 
 	public function getPowerLevel() : int{
-		return $this->hasOutputSignal() ? 15 : 0;
+		return $this instanceof AnalogRedstoneSignalEmitter ? $this->getOutputSignalStrength() : ($this->hasOutputSignal() ? 15 : 0);
 	}
 
 	public function getOutputPowerLevel() : int{
