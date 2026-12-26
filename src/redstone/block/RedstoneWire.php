@@ -141,6 +141,19 @@ class RedstoneWire extends VanillaRedstoneWire implements PowerSource, Transmitt
 	private function updatePowerLevels(array $blocks, int $diff, int $source_power = 0) : void{
 		$power = $this->signalStrength + $diff;
 		[$wires, $others] = $this->collectBreadthFirst($blocks, $power > $source_power ? $power : $source_power);
+		if($diff === 0){
+			$changed = false;
+			foreach($wires as [$wire, $distance]){
+				assert($wire instanceof self);
+				if($wire->recalculateBestPower() !== $wire->signalStrength){
+					$changed = true;
+					break;
+				}
+			}
+			if(!$changed){
+				$wires = [];
+			}
+		}
 		foreach($wires as [$wire, $distance]){
 			assert($wire instanceof self);
 			if($wire->signalStrength !== 0){
