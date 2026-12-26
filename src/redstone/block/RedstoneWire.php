@@ -174,6 +174,11 @@ class RedstoneWire extends VanillaRedstoneWire implements PowerSource, Transmitt
 					continue;
 				}
 				$blocks[] = $block;
+				if(!($source instanceof self) && $block instanceof Opaque && $source->canStronglyPower($side)){
+					foreach(Facing::ALL as $side2){
+						$blocks[] = HelperUtils::getBlockAtSide($block->position, $side2);
+					}
+				}
 			}
 			$this->updatePowerLevels($blocks, $this->recalculateBestPower() - $this->signalStrength);
 		}
