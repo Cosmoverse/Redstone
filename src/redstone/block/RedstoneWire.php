@@ -102,10 +102,13 @@ class RedstoneWire extends VanillaRedstoneWire implements PowerSource, Transmitt
 		return true;
 	}
 
-	private function collectBreadthFirst(array $blocks) : array{
+	private function collectBreadthFirst(array $blocks, int $max_distance) : array{
 		$queue = [];
 		foreach($blocks as $block){
 			if($block instanceof self){
+				if($block->signalStrength > $max_distance){
+					$max_distance = $block->signalStrength;
+				}
 				$queue[] = [$block, 0];
 			}
 		}
@@ -122,7 +125,7 @@ class RedstoneWire extends VanillaRedstoneWire implements PowerSource, Transmitt
 			foreach($wire->getRelyingBlocks() as $neighbour){
 				$hash2 = World::blockHash($neighbour->position->x, $neighbour->position->y, $neighbour->position->z);
 				if($neighbour instanceof self){
-					if($distance <= 15 && !isset($wires[$hash2])){
+					if($distance <= $max_distance && !isset($wires[$hash2])){
 						$queue[] = [$neighbour, $distance + 1];
 					}
 				}elseif(isset($others[$hash2])){
@@ -135,8 +138,9 @@ class RedstoneWire extends VanillaRedstoneWire implements PowerSource, Transmitt
 		return [array_values($wires), $others];
 	}
 
-	private function updatePowerLevels(array $blocks, int $diff) : void{
-		[$wires, $others] = $this->collectBreadthFirst($blocks);
+	private function updatePowerLevels(array $blocks, int $diff, int $source_power = 0) : void{
+		$power = $this->signalStrength + $diff;
+		[$wires, $others] = $this->collectBreadthFirst($blocks, $power > $source_power ? $power : $source_power);
 		foreach($wires as [$wire, $distance]){
 			assert($wire instanceof self);
 			if($wire->signalStrength !== 0){
@@ -180,7 +184,7 @@ class RedstoneWire extends VanillaRedstoneWire implements PowerSource, Transmitt
 					}
 				}
 			}
-			$this->updatePowerLevels($blocks, $this->recalculateBestPower() - $this->signalStrength);
+			$this->updatePowerLevels($blocks, $this->recalculateBestPower() - $this->signalStrength, $source->getOutputPowerLevel());
 		}
 	}
 
