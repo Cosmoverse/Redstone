@@ -98,8 +98,10 @@ class RedstoneComparator extends VanillaRedstoneComparator implements VariablePo
 				$rear = 0;
 				/** @var PowerSource $source */
 				foreach($world->getStronglyPoweringSources($behind, $opposite_side = Facing::opposite($this->facing), $opposite_side) as $source){
-					$rear = $source->getPowerLevel();
-					break;
+					$rear = max($rear, $source->getPowerLevel());
+					if($rear === 15){
+						break;
+					}
 				}
 			}
 		}

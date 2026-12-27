@@ -17,7 +17,7 @@ final class RedstoneTorchBlockData implements BlockData{
 
 	public function count(int $tick) : void{
 		$this->counters[] = $tick;
-		if(count($this->counters) > 9){
+		if(count($this->counters) > 8){
 			array_shift($this->counters);
 		}
 	}

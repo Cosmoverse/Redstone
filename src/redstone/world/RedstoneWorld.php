@@ -111,7 +111,7 @@ final class RedstoneWorld{
 	 * @param int|null $ignored_side
 	 * @return Generator<PowerSource>
 	 */
-	public function getPotentiallyStronglyPoweringSources(Block $block, int $facing, ?int $ignored_side = null) : Generator{
+	public function getPotentiallyStronglyPoweringSources(Block $block, int $facing, ?int $ignored_side = null, ?array $adjacent = null) : Generator{
 		if($block instanceof PowerSource && !($block instanceof RedstoneWire) && $block->canPower($facing)){
 			yield -1 => $block;
 		}
@@ -121,7 +121,7 @@ final class RedstoneWorld{
 				if($side === $ignored_side){
 					continue;
 				}
-				$source = HelperUtils::getBlockAtSide($block_pos, $side);
+				$source = $adjacent[$side] ?? HelperUtils::getBlockAtSide($block_pos, $side);
 				if($source instanceof PowerSource && $source->canStronglyPower(Facing::opposite($side))){
 					yield $side => $source;
 				}
@@ -139,8 +139,8 @@ final class RedstoneWorld{
 	 * @param int|null $ignored_side
 	 * @return Generator<PowerSource>
 	 */
-	public function getStronglyPoweringSources(Block $block, int $facing, ?int $ignored_side = null) : Generator{
-		foreach($this->getPotentiallyStronglyPoweringSources($block, $facing, $ignored_side) as $side => $source){
+	public function getStronglyPoweringSources(Block $block, int $facing, ?int $ignored_side = null, ?array $adjacent = null) : Generator{
+		foreach($this->getPotentiallyStronglyPoweringSources($block, $facing, $ignored_side, $adjacent) as $side => $source){
 			if($source->getPowerLevel() > 0){
 				yield $side => $source;
 			}

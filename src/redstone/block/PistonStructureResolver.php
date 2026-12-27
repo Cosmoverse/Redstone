@@ -38,7 +38,8 @@ final class PistonStructureResolver{
 		Vector3 $piston_pos,
 		readonly private int $direction,
 		readonly private Closure $can_move,
-		?Vector3 $vacated = null
+		?Vector3 $vacated = null,
+		readonly private bool $pulling = false
 	){
 		$this->piston_hash = World::blockHash($piston_pos->x, $piston_pos->y, $piston_pos->z);
 		$this->vacated_hash = $vacated !== null ? World::blockHash($vacated->x, $vacated->y, $vacated->z) : null;
@@ -73,6 +74,9 @@ final class PistonStructureResolver{
 
 	private static function canStick(Block $a, Block $b) : bool{
 		// yeah, slime and honey refuse to stick to each other, flying machines rely on that
+		if($a->getTypeId() === BlockTypeIds::GLAZED_TERRACOTTA || $b->getTypeId() === BlockTypeIds::GLAZED_TERRACOTTA){
+			return false;
+		}
 		if(($a instanceof HoneyBlock && $b->getTypeId() === BlockTypeIds::SLIME) || ($b instanceof HoneyBlock && $a->getTypeId() === BlockTypeIds::SLIME)){
 			return false;
 		}
@@ -90,7 +94,7 @@ final class PistonStructureResolver{
 
 	private function canMove(Block $block) : bool{
 		// cached so BlockTeleportEvent fires once per block, branches tend to revisit the same spots
-		return $this->movable[self::hash($block)] ??= !($block instanceof PistonArmBlock) && ($this->can_move)($block, $block->getPosition()->getSide($this->direction));
+		return $this->movable[self::hash($block)] ??= !($block instanceof PistonArmBlock) && (!$this->pulling || $block->getTypeId() !== BlockTypeIds::GLAZED_TERRACOTTA) && ($this->can_move)($block, $block->getPosition()->getSide($this->direction));
 	}
 
 	private function add(Block $block) : bool{

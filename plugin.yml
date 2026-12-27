@@ -1,6 +1,6 @@
 name: Redstone
 main: redstone\RedstoneLoader
 author: Muqsit
-version: 1.0.1
-api: 5.51.0
+version: 1.0.2
+api: 5.53.0
 load: STARTUP

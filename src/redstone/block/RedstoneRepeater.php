@@ -74,29 +74,56 @@ class RedstoneRepeater extends VanillaRedstoneRepeater implements ToggleablePowe
 			return;
 		}
 
-		if(!$this->isLocked()){
-			$world = RedstoneWorldManager::$any->get($this->position->world);
-			if($world->getExtraDataAt($this->position->x, $this->position->y, $this->position->z) instanceof RedstoneRepeaterBlockData){
-				return;
-			}
-			$world->setExtraDataAt($this->position->x, $this->position->y, $this->position->z, new RedstoneRepeaterBlockData(RedstoneRepeaterBlockData::OPERATION_SWITCH_RECALCULATE));
-			$world->scheduleWaitableUpdate($this, RedstoneWorld::redstoneTicks($this->delay));
+		$world = RedstoneWorldManager::$any->get($this->position->world);
+		$side = Facing::axis($this->facing) === Axis::Z ? Facing::EAST : Facing::NORTH;
+		$this->updateLock($world, $this->isLockedFromSide($side) || $this->isLockedFromSide(Facing::opposite($side)));
+		if($this->locked || $world->getExtraDataAt($this->position->x, $this->position->y, $this->position->z) instanceof RedstoneRepeaterBlockData){
+			return;
+		}
+		$this->schedulePowerRecalculation($world);
+	}
+
+	private function isLockedFromSide(int $side) : bool{
+		$block = HelperUtils::getBlockAtSide($this->position, $side);
+		return $block instanceof self && $block->powered && $block->facing === $side;
+	}
+
+	private function updateLock(RedstoneWorld $world, bool $locked) : void{
+		if($locked === $this->locked){
+			return;
+		}
+		$world->world->setBlockAt($this->position->x, $this->position->y, $this->position->z, $this->setLocked($locked), false);
+		if(!$locked){ // input may have changed while repeater was locked
+			$this->schedulePowerRecalculation($world);
 		}
 	}
 
-	public function isLocked() : bool{
-		foreach(Facing::axis($this->facing) === Axis::Z ? [Facing::EAST, Facing::WEST] : [Facing::NORTH, Facing::SOUTH] as $side){
-			$repeater = HelperUtils::getBlockAtSide($this->position, $side);
-			if($repeater instanceof self && $repeater->isPowered() && $repeater->canPower(Facing::opposite($side))){
-				return true;
-			}
+	private function schedulePowerRecalculation(RedstoneWorld $world) : void{
+		if(($this->recalculatePower($world) > 0) === $this->powered){
+			$world->removeExtraDataAt($this->position->x, $this->position->y, $this->position->z);
+			return;
 		}
-		return false;
+		$world->setExtraDataAt($this->position->x, $this->position->y, $this->position->z, new RedstoneRepeaterBlockData(RedstoneRepeaterBlockData::OPERATION_SWITCH_RECALCULATE));
+		$world->scheduleWaitableUpdate($this, RedstoneWorld::redstoneTicks($this->delay), override: true);
 	}
 
 	public function power(PowerSource $source) : void{
 		assert($source instanceof Block);
 		$world = RedstoneWorldManager::$any->get($this->position->world);
+		if($source instanceof self && Facing::axis($source->facing) !== Facing::axis($this->facing)){
+			[$dx, , $dz] = Facing::OFFSET[$source->facing];
+			if($source->position->x === $this->position->x + $dx && $source->position->y === $this->position->y && $source->position->z === $this->position->z + $dz){
+				if($source->powered){
+					$this->updateLock($world, true);
+				}elseif($this->locked){
+					$this->updateLock($world, $this->isLockedFromSide(Facing::opposite($source->facing)));
+				}
+				return;
+			}
+		}
+		if($this->locked){
+			return;
+		}
 		if($world->getExtraDataAt($this->position->x, $this->position->y, $this->position->z) instanceof RedstoneRepeaterBlockData){
 			$world->scheduleWaitableUpdate($this, RedstoneWorld::redstoneTicks($this->delay)); // corner case. override=false is important
 			return;
@@ -106,12 +133,12 @@ class RedstoneRepeater extends VanillaRedstoneRepeater implements ToggleablePowe
 			return;
 		}
 		$world->setExtraDataAt($this->position->x, $this->position->y, $this->position->z, new RedstoneRepeaterBlockData($powered ? RedstoneRepeaterBlockData::OPERATION_SWITCH_ON : RedstoneRepeaterBlockData::OPERATION_SWITCH_RECALCULATE));
-		$world->scheduleWaitableUpdate($this, RedstoneWorld::redstoneTicks($this->delay));
+		$world->scheduleWaitableUpdate($this, RedstoneWorld::redstoneTicks($this->delay), override: true);
 	}
 
 	private function recalculatePower(RedstoneWorld $world) : int{
 		$behind = HelperUtils::getBlockAtSide($this->position, $this->facing); // uh facing = the block behind repeater apparently?
-		return (($behind instanceof PowerSource && $behind->getPowerLevel() > 0) || $world->isStronglyPowered($behind, $opposite_side = Facing::opposite($this->facing), $opposite_side)) ? 15 : 0;
+		return (($behind instanceof RedstoneWire && $behind->getPowerLevel() > 0) || $world->isStronglyPowered($behind, $opposite_side = Facing::opposite($this->facing), $opposite_side)) ? 15 : 0;
 	}
 
 	public function onRedstoneTickReceive() : void{
@@ -128,7 +155,7 @@ class RedstoneRepeater extends VanillaRedstoneRepeater implements ToggleablePowe
 	 * @param RedstoneRepeaterBlockData::OPERATION_*|null $state
 	 */
 	public function runRepeaterState(RedstoneWorld $world, ?int $state) : void{
-		if($this->isLocked()){
+		if($this->locked){
 			return;
 		}
 		$extra_data = $world->getExtraDataAt($this->position->x, $this->position->y, $this->position->z);
@@ -144,8 +171,12 @@ class RedstoneRepeater extends VanillaRedstoneRepeater implements ToggleablePowe
 					$state = null;
 				}
 			}elseif($state === RedstoneRepeaterBlockData::OPERATION_DISTRIBUTE){
-				$extra_data->operation = RedstoneRepeaterBlockData::OPERATION_SWITCH_RECALCULATE;
-				$world->scheduleWaitableUpdate($this, RedstoneWorld::redstoneTicks($this->delay));
+				if(($this->recalculatePower($world) > 0) !== $this->powered){
+					$extra_data->operation = RedstoneRepeaterBlockData::OPERATION_SWITCH_RECALCULATE;
+					$world->scheduleWaitableUpdate($this, RedstoneWorld::redstoneTicks($this->delay));
+				}else{
+					$world->removeExtraDataAt($this->position->x, $this->position->y, $this->position->z);
+				}
 				$facing = HelperUtils::getBlockAtSide($this->position, Facing::opposite($this->facing));
 				if($facing instanceof Transmittable){
 					$facing->power($this);

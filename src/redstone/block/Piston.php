@@ -7,6 +7,7 @@ namespace redstone\block;
 use pocketmine\block\Block;
 use pocketmine\block\BlockIdentifier;
 use pocketmine\block\BlockTypeInfo;
+use pocketmine\block\BlockTypeIds;
 use pocketmine\block\Transparent;
 use pocketmine\block\VanillaBlocks;
 use pocketmine\data\runtime\RuntimeDataDescriber;
@@ -34,7 +35,6 @@ use ReflectionMethod;
 use RuntimeException;
 use function abs;
 use function assert;
-use function count;
 use function usort;
 
 class Piston extends Transparent implements Powerable, Movable{
@@ -207,7 +207,7 @@ class Piston extends Transparent implements Powerable, Movable{
 	}
 
 	private function canBlockBeMoved(Block $block, Vector3 $future_pos) : bool{
-		if($this->canBlockBeBroken($block) || $block->canBeFlowedInto() || !$block->getBreakInfo()->isBreakable()){
+		if($block->getTypeId() === BlockTypeIds::OBSIDIAN || $block->getTypeId() === BlockTypeIds::CRYING_OBSIDIAN || $this->canBlockBeBroken($block) || $block->canBeFlowedInto() || !$block->getBreakInfo()->isBreakable()){
 			return false;
 		}
 		if($block instanceof Movable ? !$block->canBeMoved() : ($block->position->world->getTileAt($block->position->x, $block->position->y, $block->position->z) !== null)){
@@ -241,17 +241,16 @@ class Piston extends Transparent implements Powerable, Movable{
 		}
 		$ev = new PistonPullBlockEvent($this, $block);
 		// the arm is about to vanish, so the resolver has to treat its spot as free
-		$blocks = (new PistonStructureResolver($this->position, $direction, $this->canBlockBeMoved(...), $future_pos))->resolve($block);
-		if($blocks === null || count($blocks) === 0){
+		$blocks = (new PistonStructureResolver($this->position, $direction, $this->canBlockBeMoved(...), $future_pos, true))->resolve($block);
+		if($blocks === null || $blocks === []){
 			$ev->cancel();
 		}
 		$ev->call();
-		if($ev->isCancelled()){
+		if($ev->isCancelled() || $blocks === null || $blocks === []){
 			return false;
 		}
 		$this->position->world->setBlockAt($future_pos->x, $future_pos->y, $future_pos->z, VanillaBlocks::AIR(), false);
-		// a listener can uncancel the event, so blocks may still be null here
-		foreach(HelperUtils::reverse(self::sortAlong($blocks ?? [], $direction)) as $moving){
+		foreach(HelperUtils::reverse(self::sortAlong($blocks, $direction)) as $moving){
 			HelperUtils::moveBlockAndTile($this->position->world, $moving->position, $moving->position->getSide($direction));
 		}
 		return true;
