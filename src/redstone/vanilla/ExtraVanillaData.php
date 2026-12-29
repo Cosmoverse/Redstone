@@ -31,6 +31,7 @@ use pocketmine\scheduler\AsyncPool;
 use pocketmine\scheduler\AsyncTask;
 use pocketmine\world\format\io\GlobalBlockStateHandlers;
 use pocketmine\world\format\io\GlobalItemDataHandlers;
+use redstone\block\DetectorRail;
 use redstone\block\Dispenser;
 use redstone\block\Lever;
 use redstone\block\Piston;
@@ -68,6 +69,24 @@ final class ExtraVanillaData{
 	private static function registerBlocks() : void{
 		$serializer = GlobalBlockStateHandlers::getSerializer();
 		$deserializer = GlobalBlockStateHandlers::getDeserializer();
+
+		foreach([
+			[Ids::ACTIVATOR_RAIL, VanillaBlocks::ACTIVATOR_RAIL(), ExtraVanillaBlocks::ACTIVATOR_RAIL()],
+			[Ids::DETECTOR_RAIL, VanillaBlocks::DETECTOR_RAIL(), ExtraVanillaBlocks::DETECTOR_RAIL()],
+			[Ids::GOLDEN_RAIL, VanillaBlocks::POWERED_RAIL(), ExtraVanillaBlocks::POWERED_RAIL()]
+		] as [$id, $vanilla, $rail]){
+			self::registerSimpleBlock($id, $rail, StringToItemParser::getInstance()->lookupBlockAliases($vanilla), false);
+			$deserializer->map($id, static function(Reader $in) use ($rail) : Block{
+				$block = (clone $rail)->setShape($in->readBoundedInt(StateNames::RAIL_DIRECTION, 0, 5));
+				$active = $in->readBool(StateNames::RAIL_DATA_BIT);
+				return $block instanceof DetectorRail ? $block->setActivated($active) : $block->setPowered($active);
+			});
+			$serializer->map($rail, static function(Block $block) use ($id) : Writer{
+				return Writer::create($id)
+					->writeInt(StateNames::RAIL_DIRECTION, $block->getShape())
+					->writeBool(StateNames::RAIL_DATA_BIT, $block instanceof DetectorRail ? $block->isActivated() : $block->isPowered());
+			});
+		}
 
 		self::registerSimpleBlock(Ids::ACACIA_BUTTON, ExtraVanillaBlocks::ACACIA_BUTTON(), ["acacia_button"], false);
 		self::registerSimpleBlock(Ids::ACACIA_PRESSURE_PLATE, ExtraVanillaBlocks::ACACIA_PRESSURE_PLATE(), ["acacia_pressure_plate"], false);

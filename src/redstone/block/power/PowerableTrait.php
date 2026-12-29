@@ -21,6 +21,10 @@ trait PowerableTrait{
 	}
 
 	public function recalculatePowerState() : void{
+		$this->onReceivePower($this->getInputPower());
+	}
+
+	protected function getInputPower() : int{
 		$power = 0;
 		$blocks = [];
 
@@ -59,7 +63,7 @@ trait PowerableTrait{
 			}
 		}
 
-		$this->onReceivePower($power);
+		return $power;
 	}
 
 	public function power(PowerSource $source) : void{

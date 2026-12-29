@@ -14,13 +14,16 @@ use pocketmine\block\PressurePlate;
 use pocketmine\block\VanillaBlocks;
 use pocketmine\block\WeightedPressurePlate;
 use pocketmine\utils\CloningRegistryTrait;
+use redstone\block\ActivatorRail;
 use redstone\block\CopperDoor;
+use redstone\block\DetectorRail;
 use redstone\block\Dispenser;
 use redstone\block\Door;
 use redstone\block\HoneyBlock;
 use redstone\block\Lever;
 use redstone\block\Piston;
 use redstone\block\PistonArmBlock;
+use redstone\block\PoweredRail;
 use redstone\block\Redstone;
 use redstone\block\RedstoneComparator;
 use redstone\block\RedstoneLamp;
@@ -42,6 +45,9 @@ use ReflectionProperty;
 
 /**
  * * @method static Dispenser DISPENSER()
+ * * @method static ActivatorRail ACTIVATOR_RAIL()
+ * * @method static DetectorRail DETECTOR_RAIL()
+ * * @method static PoweredRail POWERED_RAIL()
  * * @method static Lever LEVER()
  * * @method static Redstone REDSTONE()
  * * @method static RedstoneOre REDSTONE_ORE()
@@ -121,6 +127,15 @@ final class ExtraVanillaBlocks{
 
 	protected static function setup() : void{
 		self::register("dispenser", new Dispenser(new BID(Ids::newId(), DispenserTile::class), "Dispenser", new Info(new BreakInfo(3.5, BlockToolType::PICKAXE))));
+
+		$block = VanillaBlocks::ACTIVATOR_RAIL();
+		self::register("activator_rail", new ActivatorRail(new BID(Ids::newId()), $block->getName(), new Info($block->getBreakInfo(), $block->getTypeTags())));
+
+		$block = VanillaBlocks::DETECTOR_RAIL();
+		self::register("detector_rail", new DetectorRail(new BID(Ids::newId()), $block->getName(), new Info($block->getBreakInfo(), $block->getTypeTags())));
+
+		$block = VanillaBlocks::POWERED_RAIL();
+		self::register("powered_rail", new PoweredRail(new BID(Ids::newId()), $block->getName(), new Info($block->getBreakInfo(), $block->getTypeTags())));
 
 		$block = VanillaBlocks::LEVER();
 		self::register("lever", new Lever(new BID(Ids::newId(), $block->getIdInfo()->getTileClass()), $block->getName(), new Info($block->getBreakInfo(), $block->getTypeTags())));
